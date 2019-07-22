@@ -1,5 +1,5 @@
 BGP FSM
-[[bgp-multi-address-family/imgs/bgpexa1.png]]
+[bgpfsm](bgp-multi-address-family/imgs/bgpexa1.png)
 
 BGP Multi-address Family Scenario
 
