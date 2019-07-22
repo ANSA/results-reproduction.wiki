@@ -1,5 +1,5 @@
 BGP FSM
-[bgpfsm](https://github.com/ANSA/results-reproduction/blob/master/bgp-multi-address-family/imgs/bgpexa1.png?raw=true)
+![bgpfsm](https://github.com/ANSA/results-reproduction/blob/master/bgp-multi-address-family/imgs/bgpexa1.png?raw=true "BGP FSM")
 
 BGP Multi-address Family Scenario
 
