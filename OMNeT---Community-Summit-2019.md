@@ -14,3 +14,5 @@ Simulation logs:
 
 PCAPs:
 [Reference pcapng files from real network](https://github.com/ANSA/results-reproduction/tree/master/bgp-multi-address-family/reference-pcaps)
+
+### Example of XML configuration for BGP models
