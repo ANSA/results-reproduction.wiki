@@ -16,3 +16,4 @@ PCAPs:
 [Reference pcapng files from real network](https://github.com/ANSA/results-reproduction/tree/master/bgp-multi-address-family/reference-pcaps)
 
 ### Example of XML configuration for BGP models
+![bgpxml](https://github.com/ANSA/results-reproduction/blob/master/bgp-multi-address-family/imgs/bgpxml.png?raw=true "BGP XML")
