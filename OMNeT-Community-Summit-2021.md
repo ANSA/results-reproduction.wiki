@@ -1,1 +1,146 @@
-TODO
+This Wiki page contains a demonstration of our V&V methodology proposed in Section 3.2 of our V&V paper written for [OMNeT++ Summit 2021](https://summit.omnetpp.org/2021/index.html). All files which are referred to in this article can be found [here](https://github.com/ANSA/results-reproduction/tree/master/eigrp-vvdemo).
+
+# V&V Demonstration
+
+We decided to demonstrate this process on INET's EIGRP simulation model as available in INET 4.3 running in OMNeT++ 6.0 pre10. The simulation model is configured via a combination of [Ipv4NetworkConfigurator](https://github.com/ANSA/results-reproduction/blob/master/eigrp-vvdemo/SIM_files/examples/eigrp/summit2021/EigrpTestNetwork.ned) for assigning IP addresses and [EIGRP specific .xml](https://github.com/ANSA/results-reproduction/blob/master/eigrp-vvdemo/SIM_files/examples/eigrp/summit2021/config.xml) file which has a deliberately similar structure to Cisco configuration.
+
+## Choosing Referential Implementation
+Currently, the only viable choice for referential implementation of EIGRP is Cisco. Firstly, Cisco Systems is the author of this protocol. As such, there should be the smallest amount of discrepancies between the RFC and actual implementation caused by genuine errors and mistakes in the implementation. Secondly, there are very few other implementations that could be used as a reference. However, some chapters (e,g. stub routing) are still completely missing in [RFC 7868](https://datatracker.ietf.org/doc/html/rfc7868) even though they are fully operational on Cisco devices. All that being said, we are using network emulator EVE-ng with IOS version 15.7(3)M2 to build our referential topology.
+
+## Building of Testing Topology
+We decided to use the topology shown in the following figure:
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/tolopogy.png" />
+</p>
+
+It consists of three routers connected to each other via 10 Mbps Ethernet links. EIGRP is configured on all routers and enabled on all interfaces. Additionally, each router has its own LAN which is advertised by the EIGRP process. This demonstration considers two scenarios (with identical configuration).
+
+* **Scenario I: Initial Route Discovery**: The first scenario focuses on the neighbor discovery, adjacency establishment, and initial routing information exchange process. These are typical activities when a new router/link is introduced to the topology. In this scenario, a link between routers R1 and R2 is added. This link is highlighted green in the topology. When this link is introduced, all routers are already configured for EIGRP and R1 and R3, as well as R3 and R2, are already neighbors and have exchanged routing information. The addition of this link is the starting event for the measurements. The scenario investigates traffic between R1 and R2 and R1's routing table.
+* **Scenario II: Topology Change Propagation**: The second scenario focuses on route selection and propagation of change in the topology. In this scenario, a link between R1 and R2, previously introduced to the topology in Scenario I, is removed from the topology after the topology has reached convergence. The disconnected link is highlighted green in the topology and the removal of this link is the starting event for the measurements. This scenario focuses on the traffic between R1 and R3 and R1's routing table. The result is expected to be influenced by the race condition as both R1 and R2 will try to advertise this change in the topology to R3 as soon as possible.
+
+## Baseline Production
+Because EVE-ng handles clock synchronization automatically, we just prepared tailored Cisco EEM applets to execute previously mentioned scenarios on the referential topology.
+
+    R(config)# event manager applet SHUTDOWN-APPLET
+    R(config-applet)# event timer cron cron-entry "30 15 * * *"
+    R(config-applet)# action 1.0 cli command "enable"
+    R(config-applet)# action 2.0 cli command "configure terminal"
+    R(config-applet)# action 3.0 cli command "interface ethernet 0/0"
+    R(config-applet)# action 4.0 cli command "shutdown"
+    R(config-applet)# action 5.0 cli command "end"
+    R(config-applet)# action 6.0 syslog msg "Applet executed."
+
+EVE-ng is capable to dump traffic on selected interfaces into [.pcap](https://github.com/ANSA/results-reproduction/tree/master/eigrp-vvdemo/Demo) file that can be analyzed. Wireshark gives us the following view on the captured traffic:
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/cisco-SC1.PNG" />
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/cisco-SC2.png" />
+</p>
+
+We prepared appropriate [.xml files](https://github.com/ANSA/results-reproduction/blob/master/eigrp-vvdemo/SIM_files/examples/eigrp/summit2021/scenario.xml) for ScenarioManager, which manages intended scenarios for a simulation. Traffic generated by simulation models can be viewed in the Message/packet traffic window, and each message can be individually inspected. Some simulation models even offer export to PCAP, but this is not true for our EIGRP model as of this moment. The simulation itself gives us the following view of the traffic: 
+
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/sim-SC1.png" />
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/sim-SC2.png" />
+</p>
+
+## Comparison: Protocol Level
+For this particular comparison, we focus on messages' _format_, _content_, _order_, and _context_. While format can be checked by a simple comparison of messages of the same type, content, order, and context are harder to compare as it requires a good understanding of the protocol. 
+
+The overall packet length can be misleading (at least for this case). There are genuine implementation differences, e.g., the EIGRP simulation model advertises Stub routing information in every EIGRP Hello message while Cisco includes Software Version and Peer Topology ID List. Because aspects like messages' content and order on the referential topology can be affected by the control plane randomness, it is generally beneficial to conduct multiple measurements and closely analyze the one most compatible with the simulation.
+
+### Scenario I
+Captured traffic between routers R1 and R2 is shown in the following Figures:
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/cisco-SC1.PNG" />
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/sim-SC1.png" />
+</p>
+
+This traffic is compared to each other and most corresponding messages are aligned to the same row in the following table: 
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/SC1-traffic.png" />
+</p>
+
+A closer inspection of some messages is shown in the following figures:
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/sc1-hellocomp.png" />
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/sc1-updatecomp.png" />
+</p>
+
+The referential topology produces very consistent results in this scenario with the race condition causing only marginal differences between measurements. This makes the comparison rather straightforward.
+
+### Scenario II
+
+Captured traffic between routers R1 and R3 is shown in the following figures:
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/cisco-SC2.png" />
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/sim-SC2.png" />
+</p>
+
+This traffic is compared and most corresponding messages are put on the same row in the following table:
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/SC2-traffic.png" />
+</p>
+
+
+A closer inspection of EIGRP Query is shown in the following figure:
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/sc2-querycomp.png" />
+</p>
+
+The result on the referential topology is affected by the race condition which caused the disconnected route 10.0.12.0/30 to become unreachable on router R1 at the very end instead of on the first received EIGRP Reply.
+
+### Results
+Even though all messages were contextually correct, the simulation model is not perfect in this regard. The first scenario shows multiple message format errors in TLVs. Another deviation from the referential implementation the model exhibited is the unnecessary use of unicast during the initial synchronization. The second scenario shows an error that causes a route with multiple successors to change into the Active state when one of these successors is lost, which leads to unnecessary traffic. Overall, traffic patterns are easily recognizable and the simulation models still exchanged all of the key information needed for correct changes in data structures like routing or topology table.
+
+## Comparison: Routing Table Level
+This comparison focuses on changes to the abstract data structures such as routing table, EIGRP topology, or neighbor tables which all can be used to assess the behavior of the simulation model. The snapshot of each of these tables is recorded at the beginning and at the end of the scenario. After the measurement, we perform simple side-by-side comparison while concerning namely:
+
+
+* route source (identifies how the route was learned, EIGRP labels it with the letter D); 
+* destination (identifies destination network and mask);  
+* metric (identifies a value assigned to reach the destination network);
+* next-hop (identifies the address of next router);
+* exit-interface (identifies the outgoing interface).
+
+Because the configuration is identical between the referential topology and the simulation, all of the above-mentioned fields should be the exact same.
+
+### Scenario I
+The following figure depicts the comparison of initial states of the R1's routing table.
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/SC1-rtcomp.png" />
+</p>
+
+Destination 10.0.12.0/30 is not available at this point in either case. After the new link between routers R1 and R2 is established, it takes only a few seconds for R1 to make necessary changes to the routing table. The following figure shows the state of R1's routing table after the topology has reached convergence in both cases.
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/SC1-rtcomp_after.png" />
+</p>
+
+### Scenario II
+The initial state for this scenario is the same as the final state from the first scenario. The final state of the routing tables for this scenario is shown in the following figure. All measured metrics are as expected.
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/ANSA/results-reproduction/master/eigrp-vvdemo/images/SC2-rtcomp_after.png" />
+</p>
+
+### Results
+In both scenarios, there was no difference in any EIGRP routing table entry between the simulation and the referential configuration. 
+
+## Revisiting the Implementation
+
+With this new information about the quality of the model, the programmer is able to proceed with fixing each individual error. While errors like the ones found in Scenario I are easy to fix, as they are mostly just badly predefined numerical values, errors in the FSM like the one found in Scenario II can be much more complex. It is crucial to repeat the previous step in the V\&V process after the changes are introduced to the model.
+
+## V&V Reproduction Package
+
+All necessary files needed to reproduce our experiments are published on [here](https://github.com/ANSA/results-reproduction/tree/master/eigrp-vvdemo). Results from our measurements are also included.
+
