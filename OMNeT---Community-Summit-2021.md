@@ -1,4 +1,4 @@
-This Wiki page contains a demonstration of our V&V methodology proposed in Section 3.2 of our V&V paper written for [OMNeT++ Summit 2021](https://summit.omnetpp.org/2021/index.html). All files which are referred to in this article can be found [here](https://github.com/ANSA/results-reproduction/tree/master/eigrp-vvdemo).
+This Wiki page contains a demonstration of our V&V methodology proposed in Section 3.2 of our V&V paper written for [OMNeT++ Community Summit 2021](https://summit.omnetpp.org/2021/index.html). All files which are referred to in this article can be found [here](https://github.com/ANSA/results-reproduction/tree/master/eigrp-vvdemo).
 
 # V&V Demonstration
 
