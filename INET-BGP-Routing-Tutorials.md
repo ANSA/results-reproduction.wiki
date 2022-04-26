@@ -1,32 +1,22 @@
-\section{BGP Tutorials}
-\label{bgp_tutorials}
-The following text contains multiple font-families to help the reader better distinguish between different names and identifiers. Router identifiers and names of the messages are written in the \texttt{monospace} font while identifiers of FSM states are written in \textit{italic} font.
+# BGP Tutorials
+The following text contains multiple font-families to help the reader better distinguish between different names and identifiers. Router identifiers and names of the messages are written in the `monospace` font while identifiers of FSM states are written in _italic_ font.
 
-\subsection{Establishing Peering}
+## Establishing Peering
 The main goal of this tutorial is to showcase the process of establishing peering between BGP-enabled routers and to also demonstrate how BGP and the underlying TCP deal with configuration errors.
 
-\begin{table}[]
-\begin{tabular}{|cc|}
-\hline
-\multicolumn{2}{|c|}{tutorials/bgp/1/1}         \\ \hline
-\multicolumn{1}{|c|}{Cisco files:}   & /cisco   \\ \hline
-\multicolumn{1}{|c|}{OMNeT++ files:} & /omnet++ \\ \hline
-\end{tabular}
-\end{table}
+## Topology
+To showcase how BGP is establishing peering with its neighbours, we need just two BGP-enabled routers and a single link connecting them, on which we can observe exchanged messages. This topology, together with the addressing scheme, AS, and interface identifiers, is shown in the following Figure.
 
-\subsubsection{Topology}
-To showcase how BGP is establishing peering with its neighbours, we need just two BGP-enabled routers and a single link connecting them, on which we can observe exchanged messages. This topology, together with the address scheme, AS, and interface identifiers, is shown in Figure \ref{fig:bgp_topology_1}.
-\begin{figure}
-    \centering
-    \includegraphics[scale=0.7]{obrazky-figures/tut_bgp_1_topology.png}
-    \caption{BGP Topology 1 - Establishing Peering}
-    \label{fig:bgp_topology_1}
-\end{figure}
+![tut_bgp_1_topology](https://user-images.githubusercontent.com/31831733/165385609-5fc7f5cd-4db6-4a90-af82-8c2c83dd7069.png)
 
 
+## 1 - Valid Configuration
+In this first case, both BGP routers have a valid configuration, in regards to the information shown in the topology. Sequence diagram of the captured traffic is shown in the following Figure.
 
-\subsubsection{1 - Valid Configuration}
-In this first case, the both BGP routers have a valid configuration, in regards to information shown in Figure \ref{fig:bgp_topology_1}. Sequence diagram of the captured traffic is shown in Figure \ref{fig:tut_bgp_1_seq}. If both routers are started in the same time in the simulation, the resulting traffic is exactly mirrored by both nodes. Even though communication in such case is still technically valid, its unreproducible with real Cisco devices or their images with emulator. To create a more comparable and realistic scenario, router \texttt{R2} start is delayed by \texttt{0.5} seconds. 
+![image](https://user-images.githubusercontent.com/31831733/165386148-559a7f38-ca82-46a7-af64-b94e788dd345.png)
+
+
+ If both routers are started at the same time in the simulation, the resulting traffic is exactly mirrored by both nodes. Even though communication in such a case is still technically valid, it's unreproducible with real Cisco devices or their images with emulators. To create a more comparable and realistic scenario, router `R2` start is delayed by `0.5` seconds. 
 
 The captured traffic in the simulation and on the referential topology is directly comparable. Both order of the messages (except for the \texttt{OPEN} messages) and their contents is the same.
 
