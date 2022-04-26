@@ -7,40 +7,34 @@ The main goal of this tutorial is to showcase the process of establishing peerin
 ## Topology
 To showcase how BGP is establishing peering with its neighbours, we need just two BGP-enabled routers and a single link connecting them, on which we can observe exchanged messages. This topology, together with the addressing scheme, AS, and interface identifiers, is shown in the following Figure.
 
-![tut_bgp_1_topology](https://user-images.githubusercontent.com/31831733/165385609-5fc7f5cd-4db6-4a90-af82-8c2c83dd7069.png)
-
+<p align="center">
+<img src="https://user-images.githubusercontent.com/31831733/165385609-5fc7f5cd-4db6-4a90-af82-8c2c83dd7069.png"/>
+</p>
 
 ## 1 - Valid Configuration
-In this first case, both BGP routers have a valid configuration, in regards to the information shown in the topology. Sequence diagram of the captured traffic is shown in the following Figure.
+In this first case, both BGP routers have a valid configuration, in regards to the information shown in the topology. A sequence diagram of the captured traffic is shown in the following Figure.
 
-![image](https://user-images.githubusercontent.com/31831733/165386148-559a7f38-ca82-46a7-af64-b94e788dd345.png)
-
+<p align="center">
+<img src="https://user-images.githubusercontent.com/31831733/165386148-559a7f38-ca82-46a7-af64-b94e788dd345.png"/>
+</p>
 
  If both routers are started at the same time in the simulation, the resulting traffic is exactly mirrored by both nodes. Even though communication in such a case is still technically valid, it's unreproducible with real Cisco devices or their images with emulators. To create a more comparable and realistic scenario, router `R2` start is delayed by `0.5` seconds. 
 
-The captured traffic in the simulation and on the referential topology is directly comparable. Both order of the messages (except for the \texttt{OPEN} messages) and their contents is the same.
+The captured traffic in the simulation and on the referential topology is directly comparable. Both order of the messages (except for the `OPEN` messages) and their contents are the same.
 
-\begin{figure}
-    \centering
-    \includegraphics{obrazky-figures/tut_bgp_1_seq.pdf}
-    \caption{Sequence diagram of the captured communication between router \texttt{1\_R1} and \texttt{1\_R2}. All TCP segments without any application data (i.e., TCP Acknowledgements) or retransmissions are disregarded after the three-way handshake is complete.}
-    \label{fig:tut_bgp_1_seq}
-\end{figure}
+The first thing we can observe is the ARP/NDP traffic as both routers are trying to find the MAC address of the neighbour. Information about the peer's specific MAC address is necessary as all messages are sent as unicast. In contrast with some IGP protocols like EIGRP or OSPF which use multicast for neighbour discovery and thus do not require information about each other specific MAC addresses. TCP handshake follows a successful matching of IP address to MAC address. It takes the form of three consecutive segments: `SYN, SYN+ACK, ACK`. The initiating party, `R2` in this case, sends a TCP segment containing its _Sequence Number_ together with `SYN` flag to initiate the handshake. R2's BGP FSM for router R1 transfers from _IDLE_ state to _CONNECT_ state.
 
+The receiving party, `R1`, responds with segments containing its own _Sequence Number_ together with the received _Sequence Number_ increased by one in the A_cknowledgement Number_ field. This message is accompanied with two flags: `SYN` and `ACK`. R1's BGP FSM for router R2 transfers from _IDLE_ state to _CONNECT_ state.
 
-The first thing we can observe is the ARP/NDP traffic as both routers are trying to find MAC address of the neighbour. Information about peer's specific MAC address is necessary as all messages are sent as unicast. In contrast with some IGP protocols like EIGRP or OSPF which use multicast for neighbour discovery and thus do not require information about each other specific MAC addresses. TCP handshake follows a successful mathing of IP address to MAC address. It takes form of three consecutive segments: \texttt{SYN, SYN+ACK, ACK}. The initiating party, \texttt{R2} in this case, sends a TCP segment containing its \textit{Sequence Number} together with a \texttt{SYN} flag to initiate the handshake. R2's BGP FSM for router R1 transfers from \textit{IDLE} state to \textit{CONNECT} state.
+As a last step, the receiving party of this segment, `R2`, acknowledges this message with its own message. It contains the _Sequence Number_ as received in the previous message in the _Acknowledgement Number_ field. To reflect the fact that the previous message was received, the generated message also contains the received _Sequence Number_ increased by one in the _Acknowledgement Number_ field. This message contains flag `ACK`. R2's BGP FSM for router R1 can now transfer from _CONNECT_ state to _OPENSENT_ state.
 
-The receiving party, \texttt{R1}, responds with a segments containing its own \textit{Sequence Number} together with the received \textit{Sequence Number} increased by one in the \textit{Acknowledgement Number} field. This message is accompanied with two flags: \texttt{SYN} and \texttt{ACK}. R1's BGP FSM for router R2 transfers from \textit{IDLE} state to \textit{CONNECT} state.
+When this last message is sent by `R2`, the reliable TCP transport channel is regarded as open and functional by any application layer protocol, BGP in this case. On the other hand, `R1` needs to wait for the last `ACK` message. When this happens, R1's BGP FSM for router R2 can now transfer from _CONNECT_state to _OPENSENT_ state.
 
-As a last step, the receiving party of this segment, \texttt{R2}, acknowledges this message with its own message. It contains the \textit{Sequence Number} as received in the previous message in the \textit{Acknowledgement Number} field. To reflect the fact that the previous message was received, the generated message also contains the received \textit{Sequence Number} increased by one in the \textit{Acknowledgement Number} field. This message contains flag \texttt{ACK}. R2's BGP FSM for router R1 can now transfer from \textit{CONNECT} state to \textit{OPENSENT} state.
+What essentially happened was that each TCP participating party informed the other party of the randomly generated _Sequence Number_, that will be used as the initial value of counting transmitted application layer bytes. Each reliably transmitted message with new application layer data will require a receipt of the TCP segment containing _Acknowledgement Number_ increased by the number of transmitted application layer bytes to be considered delivered.
 
-When this last message is sent by \texttt{R2}, the reliable TCP transport channel is regarded as open and functional by any application layer protocol, BGP in this case. On the other hand, \texttt{R1} needs to wait for the last \texttt{ACK} message. When this happens, R1's BGP FSM for router R2 can now transfer from \textit{CONNECT} state to \textit{OPENSENT} state.
+As for the BGP communication, in this case, router `R2`'s BGP FSM for `R1` enters the \textit{OPENSENT} state first, and it also sends the \texttt{OPEN} message first. After which it  awaits R1's \texttt{OPEN} message. \texttt{R2} also creates its \texttt{OPEN} message as its BGP FSM for \texttt{R2} entered \textit{OPENSENT} state. The fact that incoming \texttt{R1}'s \texttt{OPEN} message was received before the outgoing \texttt{OPEN} message was created does not cause any errors since this case is specifically handled in the unsimplified version of the BGP Peer FSM found in RFC and, as for the simplified version found in other literature, router \texttt{R1} already entered \textit{OPENSENT} state after processing the last \texttt{TCP ACK} message. After both routers receive each other \texttt{OPEN} messages, they both acknowledge it by sending \texttt{KEEPALIVE} message and transfer BGP FSM for the counterparty to \textit{OPENCONFIRM} state. When routers receive each others \texttt{KEEPALIVE} message, their BGP FSM for the neighbour transfer to the \textit{ESTABLISHED} state. BGP routers are now able to advertise routes though the means of \texttt{UPDATE} messages.
 
-What essentially happened was that each TCP participating party informed the other party of the randomly generated \textit{Sequence Number}, that will be used as the initial value of counting transmitted application layer bytes. Each reliably transmitted message with new application layer data will require a receipt of the TCP segment containing \textit{Acknowledgement Number} increased by the number of transmitted application layer bytes to be considered delivered.
-
-As for the BGP communication, in this case router \texttt{R2}'s BGP FSM for \texttt{R1} enters the \textit{OPENSENT} state first, and it also sends the \texttt{OPEN} message first. After which it  awaits R1's \texttt{OPEN} message. \texttt{R2} also creates its \texttt{OPEN} message as its BGP FSM for \texttt{R2} entered \textit{OPENSENT} state. The fact that incoming \texttt{R1}'s \texttt{OPEN} message was received before the outgoing \texttt{OPEN} message was created does not cause any errors since this case is specifically handled in the unsimplified version of the BGP Peer FSM found in RFC and, as for the simplified version found in other literature, router \texttt{R1} already entered \textit{OPENSENT} state after processing the last \texttt{TCP ACK} message. After both routers receive each other \texttt{OPEN} messages, they both acknowledge it by sending \texttt{KEEPALIVE} message and transfer BGP FSM for the counterparty to \textit{OPENCONFIRM} state. When routers receive each others \texttt{KEEPALIVE} message, their BGP FSM for the neighbour transfer to the \textit{ESTABLISHED} state. BGP routers are now able to advertise routes though the means of \texttt{UPDATE} messages.
-
-\subsubsection{2 - Invalid IP Configuration}
+## 2 - Invalid IP Configuration
 One common way of BGP misconfiguration could be to assign a BGP process with neighbour with an incorrect IP address. In this case, BGP process of router \texttt{R2} was configured with a non-existing BGP neighbour \texttt{10.0.0.10} while the BGP process of \texttt{R1} was left in an unchanged configuration with neighbour \texttt{10.0.0.2}. All other aspects were left unchanged.
 
 
@@ -50,7 +44,7 @@ However, the communication in OMNeT++ is slightly different. Because of the limi
 
 In either scenario, BGP peer FSM does not reach the \texttt{ESTABLISHED} state and thus the routing information is not exchanged.
 
-\subsubsection{3 - Invalid AS Configuration}
+## 3 - Invalid AS Configuration
 Another common instance of BGP misconfiguration is assigning a neighbour with incorrect AS identifier. What could essentially happen is that one neighbour could view the peering as iBGP while the counterparty would view the peering as eBGP. In such case, the BGP would not function properly as the two types of peering are far from being equivalent. To this end, \texttt{OPEN} message contains a field to advertise the local AS number which can be verified for the expected locally configured AS value for that specific peer by the recipient. If the received AS identifier is not as expected, \texttt{NOTIFICATION} message carrying \textit{Bad Peer AS} error code is generated. The peering, as well as the TCP transport channel are subsequently reset. As TCP closes, it generates \texttt{FIN, PSH, ACK} segments to indicate that no additional application data will be sent from their side (\texttt{FIN}) and to notify the application, BGP in this case, immediately (\texttt{PSH}). As the connection is reset, the routers will eventually try to establish the peering again. BGP peer FSM on both sides goes from the initial \textit{IDLE} state though most of the state to eventually reach \textit{OPENSENT} or \textit{OPENCONFIRM} state before going back to the \textit{IDLE} state. 
 
 Since \texttt{ESTABLISHED} state is not reached by either party, no routing information is exchanged.
@@ -70,9 +64,7 @@ If the next-hop found in the routing table through the exact match implies that 
 
 The network command is composed of two parts: \texttt{address} and \texttt{mask}. Together, they represent a specific destination network, and from the context of BGP, such specified network should be advertised to configured peers.
 
-\begin{lstlisting}[basicstyle=\ttfamily\small]
-<Network address="1.1.1.1" mask="255.255.255.255"/>
-\end{lstlisting}
+`<Network address="1.1.1.1" mask="255.255.255.255"/>`
 
 To understand to what end is the \texttt{network} command used precisely, one must first know how BGP keeps track of its routes. There are four main structures for tracking BGP routes:
 \begin{itemize}
@@ -86,12 +78,3 @@ To understand to what end is the \texttt{network} command used precisely, one mu
     \item \texttt{BGP table} - stores all routes received through BGP and all routes from \texttt{Advertise List} that exactly match any entry in the local \texttt{Routing table}. A presence of a route in the BGP table does not imply that it is advertised to BGP peers, however, every route advertised through BGP must be present in this table.
     \item \texttt{BGP routing table} - stores only the best route to each destination as a single destination can be available with multiple routes. Routes are evaluated according to the local policies, and only the routes in this table may be advertised to BGP peers. Locally configured routes, (i.e., configured by the \texttt{network} command under this specific router) are always advertised to all BGP peers. However, there are some constraints placed by the BGP standard that prohibit the advertisement of certain routes learnt through BGP from other peers depending on the type of BGP session it was learnt by.
 \end{itemize}
-
-\subsubsection{Topology}
-To showcase the aforementioned behaviour, we need just a single router \texttt{R1}. This router is configured according to the Figure \ref{fig:tut_bgp_2_topology.png}: it has two loopback (logical/virtual) interfaces \texttt{lo0} and \texttt{lo1} and a static route for the prefix \texttt{3.0.0.0/8}.
-\begin{figure}
-    \centering
-    \includegraphics[scale=0.7]{obrazky-figures/tut_bgp_2_topology.png}
-    \caption{BGP Topology 2 - \texttt{network} command}
-    \label{fig:tut_bgp_2_topology.png}
-\end{figure}
